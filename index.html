@@ -3,92 +3,356 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>蓝寻雷达 · 真实蓝牙找物</title>
+  <title>蓝寻雷达 · 蓝牙找物</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #020617; color: #f8fafc; padding: 20px; min-height: 100vh; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .title { font-size: 20px; font-weight: 700; color: #38bdf8; }
-    .status { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
-    .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; background: #0ea5e9; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
-    .btn:active { opacity: 0.85; }
-    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 16px; padding: 18px; margin-top: 18px; }
-    .radar-wrap { display: flex; flex-direction: column; align-items: center; padding: 16px 0; }
-    .ring { width: 160px; height: 160px; border-radius: 50%; border: 2px solid #0ea5e9; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(14,165,233,0.22) 0%, rgba(2,6,23,0) 70%); }
-    .dist { font-size: 32px; font-weight: 700; color: #fff; }
-    .rssi { font-size: 13px; color: #38bdf8; margin-top: 4px; }
-    .dev-name { font-size: 16px; font-weight: 600; margin-bottom: 8px; text-align: center; }
-    .bar-bg { width: 100%; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 12px; }
-    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #eab308, #22c55e); transition: width 0.3s; }
-    .log { font-size: 12px; color: #64748b; margin-top: 14px; line-height: 1.5; word-break: break-all; }
+    :root {
+      --accent: #0ea5e9;
+      --accent-glow: rgba(14, 165, 233, 0.35);
+      --pulse-speed: 2.2s;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #020617;
+      color: #f8fafc;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 18px 28px;
+      max-width: 500px;
+      margin: 0 auto;
+      overflow-x: hidden;
+    }
+
+    /* 顶部状态区 */
+    .header { text-align: center; }
+    .title { font-size: 24px; font-weight: 800; letter-spacing: 1px; color: #f8fafc; }
+    .status-pill {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid #334155;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+
+    /* 中央大雷达区 */
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 0;
+    }
+    .dev-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+      text-align: center;
+      min-height: 30px;
+    }
+    .proximity-tag {
+      font-size: 15px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 22px;
+      min-height: 22px;
+    }
+
+    .radar-box {
+      position: relative;
+      width: min(76vw, 300px);
+      height: min(76vw, 300px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    /* 静态同心圆与十字线 */
+    .radar-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      background: radial-gradient(circle, var(--accent-glow) 0%, rgba(2, 6, 23, 0.9) 72%);
+      overflow: hidden;
+    }
+    .radar-bg::before, .radar-bg::after {
+      content: "";
+      position: absolute;
+      background: rgba(148, 163, 184, 0.14);
+    }
+    .radar-bg::before { top: 50%; left: 0; right: 0; height: 1px; }
+    .radar-bg::after { left: 50%; top: 0; bottom: 0; width: 1px; }
+
+    .ring-mid {
+      position: absolute;
+      inset: 22%;
+      border-radius: 50%;
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+    }
+
+    /* 旋转扫描光束 */
+    .sweep {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, transparent 250deg, var(--accent-glow) 360deg);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .scanning .sweep {
+      opacity: 1;
+      animation: spin 2.2s linear infinite;
+    }
+
+    /* 脉冲扩散波纹 */
+    .pulse {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 3px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .scanning .pulse-1 { animation: pulse-out var(--pulse-speed) cubic-bezier(0.2, 0.6, 0.4, 1) infinite; }
+    .scanning .pulse-2 { animation: pulse-out var(--pulse-speed) cubic-bezier(0.2, 0.6, 0.4, 1) infinite; animation-delay: calc(var(--pulse-speed) / 2); }
+
+    /* 中心数值显示 */
+    .readout {
+      position: relative;
+      z-index: 2;
+      width: 56%;
+      height: 56%;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 28px var(--accent-glow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .dist { font-size: 46px; font-weight: 800; line-height: 1.1; color: #fff; }
+    .unit { font-size: 18px; font-weight: 600; color: #94a3b8; }
+    .rssi { font-size: 15px; font-weight: 600; color: var(--accent); margin-top: 6px; }
+
+    /* 信号强度条 */
+    .meter-wrap { width: 100%; margin-top: 26px; }
+    .bar-bg {
+      width: 100%;
+      height: 16px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ef4444, #eab308, #22c55e);
+      border-radius: 99px;
+      transition: width 0.25s ease-out;
+    }
+    .meter-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    /* 底部大按钮控制区 */
+    .controls { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .btn-primary {
+      width: 100%;
+      padding: 18px 20px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #fff;
+      font-size: 19px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.35);
+      cursor: pointer;
+    }
+    .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
+    .btn-secondary {
+      width: 100%;
+      padding: 15px 18px;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary.active {
+      border-color: #22c55e;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes pulse-out {
+      0% { transform: scale(0.55); opacity: 0.85; }
+      100% { transform: scale(1.12); opacity: 0; }
+    }
   </style>
 </head>
 <body>
   <div class="header">
-    <div class="title">蓝寻雷达 · 真实蓝牙</div>
+    <div class="title">蓝寻雷达</div>
+    <div id="status" class="status-pill">准备就绪 · 点击下方开始寻找</div>
   </div>
-  <div id="status" class="status">准备就绪，请确保手机已开启蓝牙与定位。</div>
-  <button id="scanBtn" class="btn">扫描并锁定蓝牙设备</button>
 
-  <div id="tracker" class="card" style="display:none;">
-    <div id="devName" class="dev-name">未选择设备</div>
-    <div class="radar-wrap">
-      <div class="ring">
-        <div id="distText" class="dist">-- m</div>
-        <div id="rssiText" class="rssi">等待信号...</div>
+  <div class="stage">
+    <div id="devName" class="dev-name">未锁定设备</div>
+    <div id="proxTag" class="proximity-tag">靠近目标时雷达会加速变绿</div>
+
+    <div id="radarBox" class="radar-box">
+      <div class="radar-bg">
+        <div class="ring-mid"></div>
+        <div class="sweep"></div>
+      </div>
+      <div class="pulse pulse-1"></div>
+      <div class="pulse pulse-2"></div>
+      <div class="readout">
+        <div><span id="distText" class="dist">--</span><span class="unit"> m</span></div>
+        <div id="rssiText" class="rssi">等待信号</div>
       </div>
     </div>
-    <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
-    <div id="log" class="log"></div>
+
+    <div class="meter-wrap">
+      <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
+      <div class="meter-labels">
+        <span>信号弱（远）</span>
+        <span>信号强（近）</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="scanBtn" class="btn-primary">🔍 扫描并锁定蓝牙设备</button>
+    <button id="soundBtn" class="btn-secondary">🔇 声呐提示音：已关闭（点击开启）</button>
   </div>
 
   <script>
+    const root = document.documentElement;
     const scanBtn = document.getElementById('scanBtn');
+    const soundBtn = document.getElementById('soundBtn');
     const statusEl = document.getElementById('status');
-    const tracker = document.getElementById('tracker');
     const devNameEl = document.getElementById('devName');
+    const proxTag = document.getElementById('proxTag');
+    const radarBox = document.getElementById('radarBox');
     const distText = document.getElementById('distText');
     const rssiText = document.getElementById('rssiText');
     const barFill = document.getElementById('barFill');
-    const logEl = document.getElementById('log');
 
-    function estimateDist(rssi) {
-      return Math.pow(10, (-59 - rssi) / (10 * 2.5)).toFixed(1);
+    let smoothRssi = null;
+    let soundOn = false;
+    let audioCtx = null;
+    let lastBeep = 0;
+    let abortCtrl = null;
+
+    function playBeep(strength) {
+      if (!soundOn) return;
+      const now = Date.now();
+      const interval = Math.max(220, 1400 - strength * 11.5);
+      if (now - lastBeep < interval) return;
+      lastBeep = now;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 520 + strength * 6;
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.09);
+        if (navigator.vibrate && strength > 70) navigator.vibrate(35);
+      } catch (_) {}
+    }
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      if (soundOn) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        soundBtn.classList.add('active');
+        soundBtn.textContent = '🔊 声呐提示音：已开启（越近越快）';
+      } else {
+        soundBtn.classList.remove('active');
+        soundBtn.textContent = '🔇 声呐提示音：已关闭（点击开启）';
+      }
+    });
+
+    function updateVisuals(rssi) {
+      smoothRssi = smoothRssi === null ? rssi : smoothRssi * 0.6 + rssi * 0.4;
+      const r = Math.round(smoothRssi);
+      const dist = Math.pow(10, (-59 - smoothRssi) / (10 * 2.5));
+      const pct = Math.max(5, Math.min(100, Math.round((r + 100) * 100 / 60)));
+
+      distText.textContent = dist.toFixed(1);
+      rssiText.textContent = r + ' dBm';
+      barFill.style.width = pct + '%';
+
+      if (dist <= 1.2) {
+        root.style.setProperty('--accent', '#22c55e');
+        root.style.setProperty('--accent-glow', 'rgba(34, 197, 94, 0.38)');
+        root.style.setProperty('--pulse-speed', '0.85s');
+        proxTag.textContent = '🔥 就在眼前！非常接近';
+      } else if (dist <= 3.5) {
+        root.style.setProperty('--accent', '#eab308');
+        root.style.setProperty('--accent-glow', 'rgba(234, 179, 8, 0.32)');
+        root.style.setProperty('--pulse-speed', '1.4s');
+        proxTag.textContent = '📍 正在靠近目标';
+      } else {
+        root.style.setProperty('--accent', '#0ea5e9');
+        root.style.setProperty('--accent-glow', 'rgba(14, 165, 233, 0.32)');
+        root.style.setProperty('--pulse-speed', '2.3s');
+        proxTag.textContent = '📡 信号较远，请缓慢走动';
+      }
+      playBeep(pct);
     }
 
     scanBtn.addEventListener('click', async () => {
       if (!navigator.bluetooth) {
-        statusEl.textContent = '当前浏览器不支持 Web Bluetooth，请使用安卓 Chrome。';
+        statusEl.textContent = '请使用安卓 Chrome 打开本页面';
         return;
       }
       try {
-        statusEl.textContent = '正在唤起系统蓝牙列表...';
+        if (abortCtrl) abortCtrl.abort();
+        statusEl.textContent = '正在打开系统蓝牙列表...';
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
-        tracker.style.display = 'block';
-        devNameEl.textContent = device.name || ('未知设备 (' + device.id.slice(0, 6) + ')');
-        statusEl.textContent = '已选中设备，正在尝试监听实时信号...';
+
+        smoothRssi = null;
+        devNameEl.textContent = device.name || ('未知设备 ' + device.id.slice(0, 6));
+        radarBox.classList.add('scanning');
+        scanBtn.textContent = '🔄 切换 / 重新扫描设备';
+        statusEl.textContent = '正在实时追踪信号...';
 
         if (device.watchAdvertisements) {
-          device.addEventListener('advertisementreceived', (event) => {
-            const rssi = event.rssi;
-            if (typeof rssi === 'number') {
-              const dist = estimateDist(rssi);
-              const pct = Math.max(5, Math.min(100, Math.round((rssi + 100) * 100 / 60)));
-              distText.textContent = dist + ' m';
-              rssiText.textContent = rssi + ' dBm';
-              barFill.style.width = pct + '%';
-              statusEl.textContent = '实时追踪中（走动时信号会动态变化）';
-            }
+          abortCtrl = new AbortController();
+          device.addEventListener('advertisementreceived', (e) => {
+            if (typeof e.rssi === 'number') updateVisuals(e.rssi);
           });
-          await device.watchAdvertisements();
-          logEl.textContent = '已开启广播信号监听。如果数值长期未刷新，请确认 Chrome 已开启 chrome://flags 中的 Experimental Web Platform features。';
+          await device.watchAdvertisements({ signal: abortCtrl.signal });
         } else {
-          distText.textContent = '已配对';
-          rssiText.textContent = '浏览器未开放实时 RSSI';
-          logEl.textContent = '当前浏览器不支持 watchAdvertisements，请在 Chrome 地址栏打开 chrome://flags 搜索并开启 Experimental Web Platform features 后重启浏览器。';
+          statusEl.textContent = '浏览器未开启实验性实时信号功能';
         }
       } catch (err) {
-        statusEl.textContent = '扫描取消或失败：' + err.message;
+        if (err.name !== 'AbortError') statusEl.textContent = '已取消或失败：' + err.message;
       }
     });
   </script>
