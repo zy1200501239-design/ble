@@ -1,112 +1,96 @@
-```html
 <!DOCTYPE html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>蓝寻雷达 · 手机蓝牙找物 App</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>蓝寻雷达 · 真实蓝牙找物</title>
   <style>
-    :root {
-      color-scheme: dark;
-    }
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      background-color: #020617;
-      color: #f1f5f9;
-      -webkit-tap-highlight-color: transparent;
-      overscroll-behavior-y: none;
-    }
-    /* Custom scrollbar for mobile shell */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-    /* Custom range slider styling */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 6px;
-      border-radius: 9999px;
-      background: #1e293b;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 20px;
-      height: 20px;
-      border-radius: 9999px;
-      background: #22d3ee;
-      border: 3px solid #0b1120;
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
-      margin-top: -7px;
-      transition: transform 0.15s ease;
-    }
-    input[type="range"]::-webkit-slider-thumb:active {
-      transform: scale(1.15);
-    }
-    @keyframes pulse-alert {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.5); }
-      50% { box-shadow: 0 0 0 12px rgba(244, 63, 94, 0); }
-    }
-    .animate-alert-ring {
-      animation: pulse-alert 1.2s infinite;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #020617; color: #f8fafc; padding: 20px; min-height: 100vh; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .title { font-size: 20px; font-weight: 700; color: #38bdf8; }
+    .status { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; background: #0ea5e9; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .btn:active { opacity: 0.85; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 16px; padding: 18px; margin-top: 18px; }
+    .radar-wrap { display: flex; flex-direction: column; align-items: center; padding: 16px 0; }
+    .ring { width: 160px; height: 160px; border-radius: 50%; border: 2px solid #0ea5e9; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(14,165,233,0.22) 0%, rgba(2,6,23,0) 70%); }
+    .dist { font-size: 32px; font-weight: 700; color: #fff; }
+    .rssi { font-size: 13px; color: #38bdf8; margin-top: 4px; }
+    .dev-name { font-size: 16px; font-weight: 600; margin-bottom: 8px; text-align: center; }
+    .bar-bg { width: 100%; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 12px; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ef4444, #eab308, #22c55e); transition: width 0.3s; }
+    .log { font-size: 12px; color: #64748b; margin-top: 14px; line-height: 1.5; word-break: break-all; }
   </style>
 </head>
-<body class="min-h-screen flex items-center justify-center sm:py-6 sm:px-4 bg-slate-950">
+<body>
+  <div class="header">
+    <div class="title">蓝寻雷达 · 真实蓝牙</div>
+  </div>
+  <div id="status" class="status">准备就绪，请确保手机已开启蓝牙与定位。</div>
+  <button id="scanBtn" class="btn">扫描并锁定蓝牙设备</button>
 
-  <!-- Mobile App Shell -->
-  <div id="app-shell" class="w-full max-w-[430px] h-[100dvh] sm:h-[850px] sm:max-h-[92vh] bg-[#0b1120] sm:rounded-[38px] sm:border sm:border-slate-700/70 sm:shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] flex flex-col relative overflow-hidden">
-
-    <!-- Top Status / Header Bar -->
-    <header class="shrink-0 px-5 pt-4 pb-3 bg-[#0b1120]/90 backdrop-blur-md border-b border-slate-800/80 z-20">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.2)]">
-            <svg class="w-5 h-5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
-            </svg>
-          </div>
-          <div>
-            <h1 class="text-base font-bold tracking-tight text-white leading-tight">蓝寻雷达</h1>
-            <p class="text-[11px] text-slate-400 leading-tight" id="header-subtitle">蓝牙防丢与精准找物</p>
-          </div>
-        </div>
-
-        <!-- Mode Switcher Pill -->
-        <div class="flex items-center bg-slate-900 border border-slate-800 rounded-full p-0.5 text-xs">
-          <button id="btn-mode-demo" onclick="setAppMode('demo')" class="px-2.5 py-1 rounded-full font-medium transition-all">模拟演示</button>
-          <button id="btn-mode-real" onclick="setAppMode('real')" class="px-2.5 py-1 rounded-full font-medium transition-all">真实蓝牙</button>
-        </div>
+  <div id="tracker" class="card" style="display:none;">
+    <div id="devName" class="dev-name">未选择设备</div>
+    <div class="radar-wrap">
+      <div class="ring">
+        <div id="distText" class="dist">-- m</div>
+        <div id="rssiText" class="rssi">等待信号...</div>
       </div>
-    </header>
-
-    <!-- Out-of-Range Global Alert Banner (Hidden by default) -->
-    <div id="alert-banner" class="hidden shrink-0 mx-4 mt-3 px-3.5 py-2.5 rounded-2xl bg-rose-500/20 border border-rose-500/50 text-rose-200 flex items-center justify-between gap-2 animate-alert-ring z-20">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="text-lg">🚨</span>
-        <div class="truncate">
-          <p class="text-xs font-bold text-rose-100 truncate" id="alert-banner-title">物品超出安全距离！</p>
-          <p class="text-[11px] text-rose-300 truncate" id="alert-banner-desc">信号已低于防丢阈值</p>
-        </div>
-      </div>
-      <button onclick="dismissAlert()" class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 text-xs font-semibold text-white">静音</button>
     </div>
+    <div class="bar-bg"><div id="barFill" class="bar-fill"></div></div>
+    <div id="log" class="log"></div>
+  </div>
 
-    <!-- Main Scrollable Content Area -->
-    <main class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-24">
+  <script>
+    const scanBtn = document.getElementById('scanBtn');
+    const statusEl = document.getElementById('status');
+    const tracker = document.getElementById('tracker');
+    const devNameEl = document.getElementById('devName');
+    const distText = document.getElementById('distText');
+    const rssiText = document.getElementById('rssiText');
+    const barFill = document.getElementById('barFill');
+    const logEl = document.getElementById('log');
 
-      <!-- ==================== TAB 1: 雷达找物 (Devices List) ==================== -->
-      <section id="tab-devices" class="space-y-4">
-        <!-- Real Bluetooth Scan Card -->
-        <div class="rounded-2xl p-4 bg-gradient-to-br from-
+    function estimateDist(rssi) {
+      return Math.pow(10, (-59 - rssi) / (10 * 2.5)).toFixed(1);
+    }
+
+    scanBtn.addEventListener('click', async () => {
+      if (!navigator.bluetooth) {
+        statusEl.textContent = '当前浏览器不支持 Web Bluetooth，请使用安卓 Chrome。';
+        return;
+      }
+      try {
+        statusEl.textContent = '正在唤起系统蓝牙列表...';
+        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+        tracker.style.display = 'block';
+        devNameEl.textContent = device.name || ('未知设备 (' + device.id.slice(0, 6) + ')');
+        statusEl.textContent = '已选中设备，正在尝试监听实时信号...';
+
+        if (device.watchAdvertisements) {
+          device.addEventListener('advertisementreceived', (event) => {
+            const rssi = event.rssi;
+            if (typeof rssi === 'number') {
+              const dist = estimateDist(rssi);
+              const pct = Math.max(5, Math.min(100, Math.round((rssi + 100) * 100 / 60)));
+              distText.textContent = dist + ' m';
+              rssiText.textContent = rssi + ' dBm';
+              barFill.style.width = pct + '%';
+              statusEl.textContent = '实时追踪中（走动时信号会动态变化）';
+            }
+          });
+          await device.watchAdvertisements();
+          logEl.textContent = '已开启广播信号监听。如果数值长期未刷新，请确认 Chrome 已开启 chrome://flags 中的 Experimental Web Platform features。';
+        } else {
+          distText.textContent = '已配对';
+          rssiText.textContent = '浏览器未开放实时 RSSI';
+          logEl.textContent = '当前浏览器不支持 watchAdvertisements，请在 Chrome 地址栏打开 chrome://flags 搜索并开启 Experimental Web Platform features 后重启浏览器。';
+        }
+      } catch (err) {
+        statusEl.textContent = '扫描取消或失败：' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
